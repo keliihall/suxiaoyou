@@ -112,10 +112,22 @@ function step(jobText, name) {
   return next === -1 ? rest : rest.slice(0, next);
 }
 
-test("supports tag releases and explicitly marked manual test builds", () => {
-  assert.match(workflow, /^\s{2}push:\s*$/m);
-  assert.match(workflow, /^\s{4}tags:\s*\["v\*"\]\s*$/m);
-  assert.match(workflow, /^\s{2}workflow_dispatch:\s*$/m);
+test("the manual entry keeps every audited release step and permission", () => {
+  const manual = readFileSync(join(root, ".github/workflows/release-manual.yml"), "utf8");
+  assert.equal(
+    manual,
+    workflow.replace(/^name: Release Desktop$/m, "name: Release Desktop (manual test build)"),
+  );
+});
+
+test("allows only manual test builds and keeps publication gated on tag pushes", () => {
+  const triggers = workflow.match(/^on:\r?\n((?:[ \t#].*\r?\n|\r?\n)*)/m)?.[1];
+  assert.ok(triggers, "missing workflow triggers");
+  assert.deepEqual(
+    triggers.split(/\r?\n/).filter((line) => /^  \S/.test(line)),
+    ["  workflow_dispatch:"],
+    "automatic release triggers must stay disabled",
+  );
 
   const publish = job("publish");
   assert.match(publish, /github\.event_name == 'push'/);
